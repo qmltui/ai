@@ -1,0 +1,53 @@
+@PACKAGE_INIT@
+
+# Capture prefix paths before any find_dependency() call below: PACKAGE_PREFIX_DIR
+# is a plain variable overwritten by nested package config files.
+set(QmlTuiAI_QML_IMPORT_PATH "@PACKAGE_QMLTUI_INSTALL_QMLDIR@")
+set(QmlTuiAI_DOC_DIR "@PACKAGE_QMLTUI_AI_INSTALL_DOCDIR@")
+set(QmlTuiAI_LICENSE_FILES)
+foreach(_qmltui_ai_license_file
+        "${QmlTuiAI_DOC_DIR}/LICENSE.md"
+        "${QmlTuiAI_DOC_DIR}/THIRD-PARTY.md"
+        "${QmlTuiAI_DOC_DIR}/BSD-3-Clause.txt"
+        "${QmlTuiAI_DOC_DIR}/MIT.txt")
+    if(EXISTS "${_qmltui_ai_license_file}")
+        list(APPEND QmlTuiAI_LICENSE_FILES "${_qmltui_ai_license_file}")
+    endif()
+endforeach()
+unset(_qmltui_ai_license_file)
+
+set(_qmltui_ai_import_paths $CACHE{QML_IMPORT_PATH} ${QML_IMPORT_PATH})
+list(REMOVE_DUPLICATES _qmltui_ai_import_paths)
+if(NOT "${QmlTuiAI_QML_IMPORT_PATH}" IN_LIST _qmltui_ai_import_paths)
+    list(APPEND _qmltui_ai_import_paths "${QmlTuiAI_QML_IMPORT_PATH}")
+    set(QML_IMPORT_PATH "${_qmltui_ai_import_paths}" CACHE STRING
+        "QML import paths for Qt Creator and QML tooling" FORCE)
+endif()
+unset(_qmltui_ai_import_paths)
+if(NOT "${QmlTuiAI_QML_IMPORT_PATH}" IN_LIST QT_QML_IMPORT_PATH)
+    list(APPEND QT_QML_IMPORT_PATH "${QmlTuiAI_QML_IMPORT_PATH}")
+endif()
+
+include(CMakeFindDependencyMacro)
+find_dependency(Qt6 6.8 COMPONENTS Core Qml Network Concurrent)
+find_dependency(QmlTui 0.6 COMPONENTS Core Controls)
+
+if("@_ai_static_qml_module@" STREQUAL "STATIC" AND @QMLTUI_AI_USE_SYSTEM_LLMQORE@)
+    if(NOT TARGET LLMQore::LLMQore)
+        find_dependency(LLMQore CONFIG)
+    endif()
+endif()
+
+if(NOT TARGET QmlTui::AI)
+    include("${CMAKE_CURRENT_LIST_DIR}/QmlTuiAITargets.cmake")
+endif()
+
+# Unnamespaced aliases referenced by installed qmldir files and qt_add_qml_module.
+if(TARGET QmlTui::AI AND NOT TARGET QmlTuiAI)
+    add_library(QmlTuiAI ALIAS QmlTui::AI)
+endif()
+if(TARGET QmlTui::AIPlugin AND NOT TARGET QmlTuiAIplugin)
+    add_library(QmlTuiAIplugin ALIAS QmlTui::AIPlugin)
+endif()
+
+check_required_components(QmlTuiAI)
